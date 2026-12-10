@@ -73,6 +73,11 @@ require Plugins::BlissGuidance::Discovery;
     $descriptor->{native_spi}{spi_version} = 3;
     $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v3';
     is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'v3 provider descriptor is accepted');
+    my $config = {id=>'library-signals-guidance', program=>'/trusted/provider', options=>{}, artifacts=>[], resources=>[],
+        spi_version=>3, selected_channels=>[{channel=>'playcount', policy=>'bounded_influence', weight=>-0.8}]};
+    is(Plugins::BlissGuidance::Discovery::_validate_native_config($descriptor, $config), '', 'v3 native configuration matches its descriptor');
+    $config->{selected_channels}[0]{channel} = 'undeclared';
+    like(Plugins::BlissGuidance::Discovery::_validate_native_config($descriptor, $config), qr/channel/, 'undeclared v3 channels are rejected');
     $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v2';
     like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/protocol/, 'mismatched v3 protocol is rejected');
 }
