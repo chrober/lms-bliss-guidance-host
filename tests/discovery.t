@@ -70,6 +70,15 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    $descriptor->{native_spi}{spi_version} = 3;
+    $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v3';
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'v3 provider descriptor is accepted');
+    $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v2';
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/protocol/, 'mismatched v3 protocol is rejected');
+}
+
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     $descriptor->{controls} = [{ key => 'identity', type => 'enum', values => ['shared'],
         factory_default => 'shared', host_overridable => 1,
         unavailable_value_fallbacks => { follow => 'not_available' },
