@@ -19,6 +19,10 @@ sub score_batch {
     $config = {} unless ref($config) eq 'HASH';
     $request = {} unless ref($request) eq 'HASH';
     my $started = time();
+    if (defined $config->{spi_version} && $config->{spi_version} ne SPI_VERSION) {
+        return _failure('Perl runtime does not support SPI v' . $config->{spi_version}
+            . '; use a v3-capable native host for v3 providers', $started);
+    }
     my $deadline_ms = int($request->{deadline_ms} || $config->{timeout_ms} || 500);
     $deadline_ms = 1 if $deadline_ms < 1;
     my $deadline = $started + ($deadline_ms / 1000);

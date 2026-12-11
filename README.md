@@ -4,15 +4,12 @@ Shared, source-only Perl support for Lyrion plugins that consume discoverable
 Bliss guidance providers. It is bundled by host plugins; it is not an
 installable Lyrion extension and has no settings page of its own.
 
-The current shipped examples are Library Signals and Last.fm. Library Signals
-uses a trusted read-only `persist.db`; Last.fm uses either a LastMix-resolved,
-hash-bound artifact or provider-owned direct API acquisition with a local TTL
-cache.
-
 It provides provider discovery, host/default/job policy resolution, and a
-bounded JSONL v2 native-provider session. Hosts remain Bliss-first: providers
-receive only candidates the host has already admitted and can only contribute
-secondary reranking signals.
+bounded JSONL v2 Perl runtime. On this development branch, discovery also
+accepts v3 native provider descriptors and validates their configuration; the
+Perl runtime itself does not execute v3. A v3-capable native host handles v3
+sessions. Guidance acts on candidates already admitted by the host and does
+not replace its eligibility rules or hard constraints.
 
 ## Architecture
 
@@ -23,14 +20,14 @@ flowchart LR
     Shared["Guidance host library\nDiscovery, Policy, SettingsModel, Runtime"]
     Provider["Installed guidance provider\nDescriptor, defaults, status, settings page"]
     Native["Optional native provider executable"]
-    Spi["bliss-guidance-jsonl-v2"]
+    Spi["Native guidance protocol"]
     Engine["Host music engine"]
 
     User --> Host
     Host --> Shared
     Shared --> Provider
     Host --> Engine
-    Shared --> Spi
+    Shared -->|Perl runtime: v2| Spi
     Engine --> Spi
     Spi --> Native
     Provider --> Native
@@ -59,8 +56,8 @@ sequenceDiagram
     H-->>U: Render opt-in controls and source labels
 
     U->>H: Save explicit host overrides
-    H->>E: Submit Bliss-qualified candidate request
-    E->>E: Apply Bliss selection and host constraints
+    H->>E: Submit candidate request
+    E->>E: Apply host eligibility and constraints
     E->>N: Prepare and score admitted candidates
     N-->>E: Bounded signals and structured diagnostics
     E-->>H: Selected tracks, selection trace, and provider log events
@@ -71,8 +68,9 @@ sequenceDiagram
 
 Selecting **Use inherited default** updates only the current form value and
 source label; the ordinary Save action is the only persistence action.
-Provider failures are non-fatal: a host retains its Bliss-only result when a
-provider is unavailable, invalid, slow, or returns unusable output.
+Hosts can treat optional provider failures as non-fatal and retain the result
+without that provider's guidance when it is unavailable, invalid, slow, or
+returns unusable output.
 
 ## Provider-owned logging
 
