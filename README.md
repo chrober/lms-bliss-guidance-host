@@ -84,6 +84,29 @@ This keeps log categories and wording provider-owned. It also keeps native
 stdout strictly JSONL: diagnostic text never competes with the wire protocol,
 and a missing or failing log hook never affects guidance scoring.
 
+## Immutable resource leases (v3 development)
+
+An integration that supplies immutable snapshots must retain them, together
+with private artifacts, until the native reader is confirmed reaped. The
+shared `ResourceLease` registry compares the exact resource and artifact
+descriptors at acquisition and again at launch. It releases a provider-owned
+lease only on confirmed `reaped` or `not_started` evidence; an HTTP error,
+timeout, missing lifecycle value or failed release retains it.
+
+The Lab feature branch supplies a trusted `register_resource_lease_v1`
+callback to generic provider configuration. A provider registers one hash
+containing `durable => 1`, a strong `guard` reference, `resources` and
+`artifacts` arrays exactly matching its native configuration, and a `release`
+callback. The provider owns the underlying durable storage: process exit or a
+Lyrion restart must not delete an unsettled resource. Release failures must
+throw. The host never serializes the guard or callback into JSON.
+
+This is not yet a complete cross-host lifecycle: unconfirmed leases are
+retained without automatic reconciliation, Better Call Bliss still rejects
+immutable resources, and a real provider/Pi end-to-end test remains open.
+Provider authors must not treat a timeout or transport failure as proof that
+a native reader has exited.
+
 ## Provider-neutral presentation
 
 An optional provider descriptor `presentation` maps native channel IDs and
