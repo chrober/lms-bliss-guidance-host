@@ -38,4 +38,9 @@ ok(!$registry->hold('bound-bad', $bound, [{%$resource, consistency=>{kind=>'snap
 ok(!$registry->hold('bound-artifact', $bound, [$resource], [{kind=>'identity',path=>'/private/id',sha256=>'a' x 64}]),
     'a lease that does not cover the exact private artifact is rejected');
 ok($registry->hold('bound-good', $bound, [$resource], []), 'exact resource and artifact bindings are accepted');
+ok($registry->matches('bound-good', [$resource], []), 'held lease verifies the exact launch inputs');
+ok(!$registry->matches('bound-good', [{%$resource, path=>'/other'}], []), 'launch cannot substitute another resource after acquiring the lease');
+ok(!$registry->matches('missing', [$resource], []), 'an unknown lease cannot authorize a launch');
+$resource->{path} = '/mutated-after-hold';
+ok(!$registry->matches('bound-good', [$resource], []), 'mutating the provider input after acquisition cannot retarget the lease');
 done_testing();

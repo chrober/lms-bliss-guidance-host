@@ -21,7 +21,8 @@ sub hold {
             && $json->encode($artifacts) eq $json->encode($lease->{artifacts});
     };
     return 0 unless $matches;
-    $self->{pending}{$id} = $lease;
+    $self->{pending}{$id} = {lease=>$lease,
+        resources_json=>$json->encode($resources), artifacts_json=>$json->encode($artifacts)};
     return 1;
 }
 
@@ -30,7 +31,7 @@ sub settle {
     return 0 unless defined($id) && exists($self->{pending}{$id})
         && defined($lifecycle) && !ref($lifecycle)
         && ($lifecycle eq 'reaped' || $lifecycle eq 'not_started');
-    my $lease = $self->{pending}{$id};
+    my $lease = $self->{pending}{$id}{lease};
     return 0 if $self->{settling}{$id};
     $self->{settling}{$id} = 1;
     my $ok = eval { $lease->{release}->(); 1 };
@@ -38,6 +39,16 @@ sub settle {
     return 0 unless $ok;
     delete $self->{pending}{$id};
     return 1;
+}
+
+sub matches {
+    my ($self, $id, $resources, $artifacts) = @_;
+    return 0 unless defined($id) && exists($self->{pending}{$id})
+        && ref($resources) eq 'ARRAY' && ref($artifacts) eq 'ARRAY';
+    my $entry = $self->{pending}{$id};
+    my $json = JSON::PP->new->canonical;
+    return eval { $json->encode($resources) eq $entry->{resources_json}
+        && $json->encode($artifacts) eq $entry->{artifacts_json} } ? 1 : 0;
 }
 
 1;
