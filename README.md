@@ -84,6 +84,18 @@ This keeps log categories and wording provider-owned. It also keeps native
 stdout strictly JSONL: diagnostic text never competes with the wire protocol,
 and a missing or failing log hook never affects guidance scoring.
 
+## Provider-neutral presentation
+
+An optional provider descriptor `presentation` maps native channel IDs and
+explanation message keys to Lyrion string tokens via `channel_labels` and
+`explanations`. The shared `Presentation` helper resolves those tokens through
+the host's translation callback and substitutes named `%{parameter}` values.
+Unknown tokens or incomplete templates fall back to readable channel IDs and
+message keys. Parameters are bounded and sanitized for log output; callers
+must still escape the returned text for their output context. Hosts must opt
+into this helper when rendering provider results; discovery alone does not
+change existing host output.
+
 ## Settings UI contract
 
 This repository owns the canonical schema-driven controls that a Lyrion host
