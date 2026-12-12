@@ -1,17 +1,26 @@
 package Plugins::BlissGuidance::ResourceLease;
 use strict;
 use warnings;
+use JSON::PP ();
 
 sub new { return bless {pending=>{}}, shift }
 
 # The provider owns durable storage and must not remove it on process exit.
 # This registry only invokes its release callback after explicit reader proof.
 sub hold {
-    my ($self, $id, $lease) = @_;
+    my ($self, $id, $lease, $resources, $artifacts) = @_;
     return 0 unless defined($id) && !ref($id) && $id =~ /\A[A-Za-z0-9._-]{1,128}\z/
         && ref($lease) eq 'HASH' && defined($lease->{durable}) && !ref($lease->{durable})
         && "$lease->{durable}" eq '1' && ref($lease->{guard})
         && ref($lease->{release}) eq 'CODE' && !exists($self->{pending}{$id});
+    return 0 unless ref($resources) eq 'ARRAY' && ref($artifacts) eq 'ARRAY'
+        && ref($lease->{resources}) eq 'ARRAY' && ref($lease->{artifacts}) eq 'ARRAY';
+    my $json = JSON::PP->new->canonical;
+    my $matches = eval {
+        $json->encode($resources) eq $json->encode($lease->{resources})
+            && $json->encode($artifacts) eq $json->encode($lease->{artifacts});
+    };
+    return 0 unless $matches;
     $self->{pending}{$id} = $lease;
     return 1;
 }
