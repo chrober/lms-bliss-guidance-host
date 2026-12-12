@@ -70,6 +70,23 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    $descriptor->{presentation} = {
+        channel_labels => { playcount => 'EXAMPLE_PLAYCOUNT' },
+        explanations => { 'rating.observed' => 'EXAMPLE_RATING' },
+    };
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '',
+        'provider-owned translation tokens are accepted for declared channels');
+    $descriptor->{presentation}->{channel_labels}->{unknown} = 'UNKNOWN_LABEL';
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/presentation.*channel/,
+        'translation metadata cannot refer to an undeclared channel');
+    delete $descriptor->{presentation}->{channel_labels}->{unknown};
+    $descriptor->{presentation}->{explanations}->{'rating.observed'} = {html => '<b>unsafe</b>'};
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/presentation/,
+        'translation metadata cannot inject markup objects');
+}
+
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     $descriptor->{native_spi}{spi_version} = 3;
     $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v3';
     is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'v3 provider descriptor is accepted');
