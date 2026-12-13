@@ -43,4 +43,35 @@ ok(!$registry->matches('bound-good', [{%$resource, path=>'/other'}], []), 'launc
 ok(!$registry->matches('missing', [$resource], []), 'an unknown lease cannot authorize a launch');
 $resource->{path} = '/mutated-after-hold';
 ok(!$registry->matches('bound-good', [$resource], []), 'mutating the provider input after acquisition cannot retarget the lease');
+
+my $settle_result = sub {
+    return 0 unless $registry->can('settle_from_optimizer');
+    return $registry->settle_from_optimizer(@_);
+};
+my $binding = {job_id=>'job-4', request_sha256=>'a' x 64, provider_id=>'reader'};
+my $artifact = {schema_version=>1, artifact_kind=>'contextual-bridge-analysis-v1',
+    job_id=>'job-4', request_sha256=>'a' x 64,
+    guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'reaped'}]};
+ok($registry->hold('job-4', {durable=>1, guard=>{}, resources=>[], artifacts=>[], release=>sub {$released++}}, [], [], $binding),
+    'optimizer fixture lease is retained');
+ok(!$settle_result->('job-4', $binding, {%$artifact, job_id=>'other'}), 'another job cannot release this lease');
+ok(!$settle_result->('job-4', $binding, {%$artifact, request_sha256=>'b' x 64}), 'another request cannot release this lease');
+ok(!$settle_result->('job-4', {%$binding, request_sha256=>'b' x 64}, {%$artifact, request_sha256=>'b' x 64}), 'the acquisition binding cannot be replaced');
+ok(!$settle_result->('job-4', $binding, {%$artifact, artifact_kind=>'error'}), 'failure artifacts cannot assert reader proof');
+ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'not_started'}]}), 'unsupported evidence is not inferred as safe');
+ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'unconfirmed'}]}), 'unconfirmed exit cannot release');
+ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'reaped'}, {provider_id=>'reader',state=>'reaped'}]}), 'duplicate reader evidence is ambiguous');
+ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'different',state=>'reaped'}]}), 'another provider cannot release the lease');
+is($released, 2, 'invalid evidence never released the resource');
+ok($settle_result->('job-4', $binding, $artifact), 'the exact result and confirmed reader release the lease');
+is($released, 3, 'the trusted result releases the resource exactly once');
+my $bind_result = sub { return 0 unless $registry->can('bind_optimizer'); return $registry->bind_optimizer(@_) };
+ok($registry->hold('job-5', {durable=>1, guard=>{}, resources=>[], artifacts=>[], release=>sub {$released++}}, [], []),
+    'lease can be acquired before the final request hash exists');
+ok(!$settle_result->('job-5', $binding, $artifact), 'unbound lease cannot accept result evidence');
+ok($bind_result->('job-5', $binding), 'final request can be bound before native launch');
+ok(!$bind_result->('job-5', {%$binding, job_id=>'other'}), 'binding cannot be replaced');
+ok(!$bind_result->('missing', $binding), 'an unknown lease cannot be bound');
+ok($settle_result->('job-5', $binding, $artifact), 'the subsequently bound result safely releases');
+is($released, 4, 'late binding does not lose the lease');
 done_testing();

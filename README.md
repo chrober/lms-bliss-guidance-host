@@ -101,6 +101,15 @@ callback. The provider owns the underlying durable storage: process exit or a
 Lyrion restart must not delete an unsettled resource. Release failures must
 throw. The host never serializes the guard or callback into JSON.
 
+For optimizer integration, `bind_optimizer` may bind a held lease once to a
+job ID, provider ID and SHA-256 of the exact request bytes, after those bytes
+are written and before launch. `settle_from_optimizer` accepts a complete,
+trusted route or bridge result only when that binding matches and exactly one
+matching reader is reported `reaped`. The caller must independently verify the
+request bytes, result provenance and completion; a missing result, mismatched
+hash, duplicate entry or `unconfirmed` state retains the lease. This shared
+helper is not yet wired into every consuming host.
+
 This is not yet a complete cross-host lifecycle: unconfirmed leases are
 retained without automatic reconciliation, Better Call Bliss still rejects
 immutable resources, and a real provider/Pi end-to-end test remains open.
