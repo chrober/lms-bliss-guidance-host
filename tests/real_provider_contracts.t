@@ -1,0 +1,56 @@
+use strict;
+use warnings;
+use FindBin;
+use File::Spec;
+use Test::More;
+
+my $root = $ENV{BLISS_PROVIDER_REPO_ROOT};
+plan skip_all => 'set BLISS_PROVIDER_REPO_ROOT to a directory containing the three provider clones'
+    unless defined $root && -d $root;
+
+BEGIN {
+    package LocalPreferences;
+    sub get { return undef }
+    sub init { }
+    package Slim::Utils::Prefs;
+    sub preferences { return bless {}, 'LocalPreferences' }
+    $INC{'Slim/Utils/Prefs.pm'} = __FILE__;
+    package Slim::Utils::PluginManager;
+    sub enabledPlugins { return () }
+    $INC{'Slim/Utils/PluginManager.pm'} = __FILE__;
+}
+
+use lib "$FindBin::Bin/..";
+require Plugins::BlissGuidance::Discovery;
+require Plugins::BlissGuidance::Policy;
+
+my @providers = (
+    ['lastfm', 'lms-guidance-lastfm', 'LastFmGuidance', 'Plugins::LastFmGuidance::Provider', 'lastfm_artist_level', 40],
+    ['listenbrainz', 'lms-guidance-listenbrainz', 'ListenBrainzGuidance', 'Plugins::ListenBrainzGuidance::Provider', 'listenbrainz_artist_level', 40],
+    ['library-signals', 'lms-guidance-library-signals', 'LibrarySignals', 'Plugins::LibrarySignals::Provider', 'playcount_influence', -40],
+);
+
+for my $entry (@providers) {
+    my ($id, $repo, $dir, $package, $key, $override) = @$entry;
+    my $path = File::Spec->catfile($root, $repo, $dir, 'Provider.pm');
+    die "missing provider source: $path" unless -f $path;
+    require $path;
+    no strict 'refs';
+    my $descriptor = &{"${package}::guidance_provider_descriptor_v1"}();
+    my $defaults = &{"${package}::guidance_provider_defaults_v1"}();
+    my $provider = {provider_id=>$id, descriptor=>$descriptor, defaults=>$defaults};
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', "$id: actual descriptor is accepted");
+    is($descriptor->{native_spi}{spi_version}, 3, "$id: actual descriptor advertises SPIv3");
+    my $disabled = Plugins::BlissGuidance::Policy::resolve($provider,
+        Plugins::BlissGuidance::Policy::host_state({}, $id), {});
+    ok($disabled->{valid} && !$disabled->{enabled}, "$id: discovery alone does not enable guidance");
+    my $resolved = Plugins::BlissGuidance::Policy::resolve($provider,
+        {enabled=>1, overrides=>{$key=>$override}}, {});
+    ok($resolved->{valid} && $resolved->{enabled}, "$id: shared policy can enable the provider");
+    is($resolved->{effective}{$key}, $override, "$id: shared policy applies a host override");
+    is($resolved->{origins}{$key}, 'host_override', "$id: shared policy retains override provenance");
+    my $inherited = Plugins::BlissGuidance::Policy::resolve($provider, {enabled=>1}, {});
+    is($inherited->{effective}{$key}, $defaults->{$key}, "$id: another host independently inherits the provider value");
+}
+
+done_testing();
