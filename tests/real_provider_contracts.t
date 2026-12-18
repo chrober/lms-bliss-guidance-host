@@ -29,6 +29,26 @@ die "missing Better Call Bliss discovery source: $better_call_bliss_discovery"
     unless -f $better_call_bliss_discovery;
 require $better_call_bliss_discovery;
 
+sub normalized_source {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or die "cannot read $path: $!";
+    local $/;
+    my $text = <$fh>;
+    $text =~ s/\r\n/\n/g;
+    return $text;
+}
+my $canonical_dir = File::Spec->catdir($FindBin::Bin, '..', 'Plugins', 'BlissGuidance');
+my $lab_dir = File::Spec->catdir($root, 'lms-blissmixer-lab', 'BlissMixerLab', 'Plugins', 'BlissGuidance');
+my $preview_dir = File::Spec->catdir($root, 'lms-better-call-bliss', 'BetterCallBliss', 'Plugins', 'BlissGuidance');
+for my $file (qw(Discovery.pm Policy.pm)) {
+    is(normalized_source(File::Spec->catfile($lab_dir, $file)),
+        normalized_source(File::Spec->catfile($canonical_dir, $file)),
+        "Lab bundles the shared $file used by this test");
+}
+is(normalized_source(File::Spec->catfile($preview_dir, 'Policy.pm')),
+    normalized_source(File::Spec->catfile($canonical_dir, 'Policy.pm')),
+    'Better Call Bliss bundles the shared policy used by this test');
+
 my @providers = (
     ['lastfm', 'lms-guidance-lastfm', 'LastFmGuidance', 'Plugins::LastFmGuidance::Provider', 'lastfm_artist_level', 40],
     ['listenbrainz', 'lms-guidance-listenbrainz', 'ListenBrainzGuidance', 'Plugins::ListenBrainzGuidance::Provider', 'listenbrainz_artist_level', 40],
