@@ -78,6 +78,33 @@ for my $entry (@providers) {
     is($resolved->{origins}{$key}, 'host_override', "$id: shared policy retains override provenance");
     my $inherited = Plugins::BlissGuidance::Policy::resolve($provider, {enabled=>1}, {});
     is($inherited->{effective}{$key}, $defaults->{$key}, "$id: another host independently inherits the provider value");
+    {
+        no warnings 'redefine';
+        local *{"${package}::_provider_status_for_source"} = sub { return {available=>1,program=>'/trusted/provider'} };
+        local *{"${package}::guidance_provider_status_v1"} = sub { return {available=>1,program=>'/trusted/provider'} };
+        local *{"${package}::_graph_store_path"} = sub { return '/private/graph.sqlite' };
+        local *{"${package}::_legacy_cache_path"} = sub { return '/private/cache.json' };
+        local *{"${package}::_library_db_path"} = sub { return '' };
+        local *{"${package}::_persist_db"} = sub { return '/private/persist.db' };
+        my $config = &{"${package}::guidance_provider_native_spi_config_v1"}(
+            {}, {as_of_unix_seconds=>1000, candidate_identity_artifact=>{
+                kind=>'eligible-candidate-identities-v1', path=>'/private/candidates.json', sha256=>'a' x 64},
+                lastfm_relations_artifact=>{kind=>'resolved-lastfm-evidence-v1',
+                    path=>'/private/evidence.json', sha256=>'b' x 64}});
+        is(Plugins::BlissGuidance::Discovery::_validate_native_config($descriptor, $config), '',
+            "$id: real native configuration is accepted by the shared host");
+        is(Plugins::BetterCallBliss::GuidanceProviderDiscovery::_validate_native_config($descriptor, $config), '',
+            "$id: real native configuration is accepted by Better Call Bliss");
+        if ($id eq 'lastfm') {
+            local *{"${package}::guidance_provider_defaults_v1"} = sub { return {%$defaults, source=>'api_key'} };
+            my $direct = &{"${package}::guidance_provider_native_spi_config_v1"}({}, {});
+            is($direct->{options}{acquisition_mode}, 'direct', 'Last.fm API Key chooses direct acquisition');
+            is(Plugins::BlissGuidance::Discovery::_validate_native_config($descriptor, $direct), '',
+                'Last.fm API Key configuration is accepted by the shared host');
+            is(Plugins::BetterCallBliss::GuidanceProviderDiscovery::_validate_native_config($descriptor, $direct), '',
+                'Last.fm API Key configuration is accepted by Better Call Bliss');
+        }
+    }
 }
 
 done_testing();
