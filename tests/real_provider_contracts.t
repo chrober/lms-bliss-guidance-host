@@ -23,6 +23,11 @@ BEGIN {
 use lib "$FindBin::Bin/..";
 require Plugins::BlissGuidance::Discovery;
 require Plugins::BlissGuidance::Policy;
+my $better_call_bliss_discovery = File::Spec->catfile($root, 'lms-better-call-bliss',
+    'BetterCallBliss', 'GuidanceProviderDiscovery.pm');
+die "missing Better Call Bliss discovery source: $better_call_bliss_discovery"
+    unless -f $better_call_bliss_discovery;
+require $better_call_bliss_discovery;
 
 my @providers = (
     ['lastfm', 'lms-guidance-lastfm', 'LastFmGuidance', 'Plugins::LastFmGuidance::Provider', 'lastfm_artist_level', 40],
@@ -40,6 +45,8 @@ for my $entry (@providers) {
     my $defaults = &{"${package}::guidance_provider_defaults_v1"}();
     my $provider = {provider_id=>$id, descriptor=>$descriptor, defaults=>$defaults};
     is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', "$id: actual descriptor is accepted");
+    is(Plugins::BetterCallBliss::GuidanceProviderDiscovery::_validate_descriptor($descriptor), '',
+        "$id: Better Call Bliss discovery accepts the actual descriptor");
     is($descriptor->{native_spi}{spi_version}, 3, "$id: actual descriptor advertises SPIv3");
     my $disabled = Plugins::BlissGuidance::Policy::resolve($provider,
         Plugins::BlissGuidance::Policy::host_state({}, $id), {});
