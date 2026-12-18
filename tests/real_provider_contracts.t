@@ -5,7 +5,7 @@ use File::Spec;
 use Test::More;
 
 my $root = $ENV{BLISS_PROVIDER_REPO_ROOT};
-plan skip_all => 'set BLISS_PROVIDER_REPO_ROOT to a directory containing the three provider clones'
+plan skip_all => 'set BLISS_PROVIDER_REPO_ROOT to the directory containing both host and three provider clones'
     unless defined $root && -d $root;
 
 BEGIN {
