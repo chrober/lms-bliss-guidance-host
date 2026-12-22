@@ -159,6 +159,30 @@ my $grouped_sections = Plugins::BlissGuidance::SettingsModel::provider_sections(
 }] }, {}, {});
 is_deeply([map { $_->{group_heading_token} || '' } @{$grouped_sections->[0]{controls}}],
     ['EXAMPLE_GROUP_A', '', 'EXAMPLE_GROUP_B'], 'headings appear once at each provider-declared group boundary');
+my $boxed_sections = Plugins::BlissGuidance::SettingsModel::provider_sections({providers=>[{
+    provider_id=>'boxed', available=>1, descriptor=>{controls=>[
+        {key=>'one', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>1,
+            group_label_token=>'GROUP_A', group_description_token=>'GROUP_A_DESC'},
+        {key=>'hidden', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>0,
+            group_label_token=>'GROUP_A', group_description_token=>'GROUP_A_DESC'},
+        {key=>'two', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>1,
+            group_label_token=>'GROUP_A', group_description_token=>'GROUP_A_DESC'},
+        {key=>'three', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>1,
+            group_label_token=>'GROUP_B', group_description_token=>'GROUP_B_DESC'},
+    ]}, defaults=>{},
+}]}, {}, {});
+is_deeply([map { [$_->{group_box_start} || 0, $_->{group_box_end} || 0] } @{$boxed_sections->[0]{controls}}],
+    [[1,0],[0,1],[1,1]], 'boxed groups surround only visible controls and close at each group boundary');
+my $mixed_sections = Plugins::BlissGuidance::SettingsModel::provider_sections({providers=>[{
+    provider_id=>'mixed', available=>1, descriptor=>{controls=>[
+        {key=>'one', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>1,
+            group_label_token=>'GROUP_A', group_description_token=>'GROUP_A_DESC'},
+        {key=>'two', type=>'integer', minimum=>0, maximum=>100, factory_default=>0, host_overridable=>1,
+            group_label_token=>'GROUP_A'},
+    ]}, defaults=>{},
+}]}, {}, {});
+ok($mixed_sections->[0]{controls}[0]{group_box_end},
+    'a boxed group closes before a control without boxed-group metadata');
 is($playcount->{effective_value}, 0, 'explicit zero remains an effective override');
 is($playcount->{origin}, 'host_override', 'explicit zero has host override provenance');
 is($playcount->{origin_label}, 'Better Call Bliss setting', 'host-localized provenance label is used');
