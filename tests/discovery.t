@@ -87,6 +87,26 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    my $control = $descriptor->{controls}[0];
+    $control->{guidance_signal_interpretation} = 'positive_presence';
+    $control->{guidance_confidence_handling} = 'ignore';
+    $control->{guidance_combination} = 'independent';
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '',
+        'known provider scoring semantics are accepted');
+    for my $field (qw(guidance_signal_interpretation guidance_confidence_handling guidance_combination)) {
+        my $valid = $control->{$field};
+        $control->{$field} = 'unknown_semantics';
+        like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/scoring/,
+            "unknown $field is rejected rather than guessed");
+        $control->{$field} = $valid;
+    }
+    delete $control->{guidance_channel};
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/scoring/,
+        'scoring semantics require a declared guidance channel');
+}
+
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     $descriptor->{native_spi}{spi_version} = 3;
     $descriptor->{native_spi}{protocol} = 'bliss-guidance-jsonl-v3';
     is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'v3 provider descriptor is accepted');
