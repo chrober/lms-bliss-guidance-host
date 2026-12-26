@@ -70,6 +70,18 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    $descriptor->{native_spi}{host_budget_ms} = 12000;
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '',
+        'a positive host budget hint is accepted');
+    for my $bad (0, '-1', 'invalid', {}) {
+        $descriptor->{native_spi}{host_budget_ms} = $bad;
+        like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/host.*budget/i,
+            'an invalid host budget hint is rejected');
+    }
+}
+
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     $descriptor->{presentation} = {
         channel_labels => { playcount => 'EXAMPLE_PLAYCOUNT' },
         explanations => { 'rating.observed' => 'EXAMPLE_RATING' },
