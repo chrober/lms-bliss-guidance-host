@@ -101,6 +101,14 @@ callback. The provider owns the underlying durable storage: process exit or a
 Lyrion restart must not delete an unsettled resource. Release failures must
 throw. The host never serializes the guard or callback into JSON.
 
+An acquisition result can also contain `artifact_lease_v1` with `durable`,
+`guard` and `release` for provider-owned artifacts. The provider factory
+receives it as `provider_artifact_lease_v1` and registers a complete lease
+covering the exact native artifact and resource descriptors. Lab releases an
+unused late acquisition if no reader started; once launched, it waits for
+reader lifecycle proof. Other hosts must explicitly implement this handoff
+before using provider-owned acquisition artifacts.
+
 For optimizer integration, `bind_optimizer` may bind a held lease once to a
 job ID, provider ID and SHA-256 of the exact request bytes, after those bytes
 are written and before launch. `settle_from_optimizer` accepts a complete,
@@ -111,8 +119,9 @@ hash, duplicate entry or `unconfirmed` state retains the lease. This shared
 helper is not yet wired into every consuming host.
 
 This is not yet a complete cross-host lifecycle: unconfirmed leases are
-retained without automatic reconciliation, Better Call Bliss still rejects
-immutable resources, and a real provider/Pi end-to-end test remains open.
+retained without automatic reconciliation, Better Call Bliss needs the
+acquisition handoff as well as a real provider/Pi end-to-end test, and its
+optimizer lifecycle requires a trusted matching result.
 Provider authors must not treat a timeout or transport failure as proof that
 a native reader has exited.
 
