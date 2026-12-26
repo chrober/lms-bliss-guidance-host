@@ -114,6 +114,19 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    $descriptor->{presentation} = {listening_history_logging=>{
+        channels=>{playcount=>'playcount'}, controls=>{playcount_influence=>'playcount_influence'},
+        families=>{custom_counts=>'listening_playcount'},
+    }};
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'generic listening-history roles are accepted');
+    $descriptor->{presentation}{listening_history_logging}{channels}{playcount} = 'undeclared';
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/history.*channel/i, 'history roles cannot reference undeclared channels');
+    $descriptor->{presentation}{listening_history_logging}{channels}{playcount} = 'playcount';
+    $descriptor->{presentation}{listening_history_logging}{controls}{playcount_influence} = 'unknown_control';
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/history.*control/i, 'history roles cannot reference undeclared controls');
+}
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     my $control = $descriptor->{controls}[0];
     $control->{guidance_signal_interpretation} = 'positive_presence';
     $control->{guidance_confidence_handling} = 'ignore';
