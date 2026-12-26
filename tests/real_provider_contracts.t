@@ -18,11 +18,15 @@ BEGIN {
     package Slim::Utils::PluginManager;
     sub enabledPlugins { return () }
     $INC{'Slim/Utils/PluginManager.pm'} = __FILE__;
+    package Slim::Web::Settings;
+    sub handler { return 1 }
+    $INC{'Slim/Web/Settings.pm'} = __FILE__;
 }
 
 use lib "$FindBin::Bin/..";
 require Plugins::BlissGuidance::Discovery;
 require Plugins::BlissGuidance::Policy;
+require Plugins::BlissGuidance::SettingsModel;
 my $better_call_bliss_discovery = File::Spec->catfile($root, 'lms-better-call-bliss',
     'BetterCallBliss', 'GuidanceProviderDiscovery.pm');
 die "missing Better Call Bliss discovery source: $better_call_bliss_discovery"
@@ -40,7 +44,7 @@ sub normalized_source {
 my $canonical_dir = File::Spec->catdir($FindBin::Bin, '..', 'Plugins', 'BlissGuidance');
 my $lab_dir = File::Spec->catdir($root, 'lms-blissmixer-lab', 'BlissMixerLab', 'Plugins', 'BlissGuidance');
 my $preview_dir = File::Spec->catdir($root, 'lms-better-call-bliss', 'BetterCallBliss', 'Plugins', 'BlissGuidance');
-for my $file (qw(Discovery.pm Policy.pm)) {
+for my $file (qw(Discovery.pm Policy.pm SettingsModel.pm)) {
     is(normalized_source(File::Spec->catfile($lab_dir, $file)),
         normalized_source(File::Spec->catfile($canonical_dir, $file)),
         "Lab bundles the shared $file used by this test");
@@ -48,6 +52,9 @@ for my $file (qw(Discovery.pm Policy.pm)) {
 is(normalized_source(File::Spec->catfile($preview_dir, 'Policy.pm')),
     normalized_source(File::Spec->catfile($canonical_dir, 'Policy.pm')),
     'Better Call Bliss bundles the shared policy used by this test');
+is(normalized_source(File::Spec->catfile($preview_dir, 'SettingsModel.pm')),
+    normalized_source(File::Spec->catfile($canonical_dir, 'SettingsModel.pm')),
+    'Better Call Bliss bundles the shared settings model used by this test');
 
 my @providers = (
     ['lastfm', 'lms-guidance-lastfm', 'LastFmGuidance', 'Plugins::LastFmGuidance::Provider', 'lastfm_artist_level', 40],
@@ -78,6 +85,21 @@ for my $entry (@providers) {
     is($resolved->{origins}{$key}, 'host_override', "$id: shared policy retains override provenance");
     my $inherited = Plugins::BlissGuidance::Policy::resolve($provider, {enabled=>1}, {});
     is($inherited->{effective}{$key}, $defaults->{$key}, "$id: another host independently inherits the provider value");
+    if ($id eq 'library-signals') {
+        $INC{'Plugins/LibrarySignals/Provider.pm'} = $path;
+        my $settings = File::Spec->catfile($root, $repo, $dir, 'Settings.pm');
+        require $settings;
+        my $provider_groups = Plugins::LibrarySignals::Settings::_settings_groups($descriptor, $defaults, {});
+        my $host_sections = Plugins::BlissGuidance::SettingsModel::provider_sections(
+            {providers=>[$provider]}, {providers=>{$id=>{enabled=>1}}}, {});
+        my @provider_controls = grep { !defined($_->{host_overridable}) || $_->{host_overridable} }
+            map { @{$_->{controls}} } @$provider_groups;
+        my @host_controls = @{$host_sections->[0]{controls}};
+        my $layout = sub { [map { [map { defined($_) ? $_ : '' }
+            @{$_}{qw(key group_label_token group_description_token render_as)}] } @_] };
+        is_deeply($layout->(@host_controls), $layout->(@provider_controls),
+            'Library Signals provider and host use the same declaration for shared control layout');
+    }
     {
         no warnings 'redefine';
         local *{"${package}::_provider_status_for_source"} = sub { return {available=>1,program=>'/trusted/provider'} };
