@@ -200,6 +200,21 @@ Plugins::BlissGuidance::Discovery::acquire_artifacts(
 is_deeply($acquisition->{artifacts},
     [{ kind => 'semantic-evidence-v1', path => '/trusted/evidence.json' }],
     'provider artifacts are acquired through the asynchronous lifecycle hook');
+{
+    no warnings 'redefine';
+    my $released = 0;
+    my $lease = {durable=>1, guard=>{}, release=>sub { $released++ }};
+    local *Plugins::GuidanceFixture::Plugin::guidance_provider_acquire_artifacts_v1 = sub {
+        $_[3]->({available=>1, artifacts=>[{kind=>'semantic-evidence-v1', path=>'/trusted/evidence.json'}],
+            artifact_lease_v1=>$lease});
+    };
+    Plugins::BlissGuidance::Discovery::acquire_artifacts($discovery->{providers}->[0], {}, {}, sub { $acquisition = shift });
+    is($acquisition->{artifact_lease_v1}, $lease, 'durable artifact lease remains attached to the acquisition');
+    is($released, 0, 'discovery does not release an artifact before a reader starts');
+    $lease->{durable} = 0;
+    Plugins::BlissGuidance::Discovery::acquire_artifacts($discovery->{providers}->[0], {}, {}, sub { $acquisition = shift });
+    ok(!$acquisition->{available}, 'a non-durable provider artifact lease is rejected');
+}
 
 my $environment_error;
 eval {
