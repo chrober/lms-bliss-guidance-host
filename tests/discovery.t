@@ -120,6 +120,10 @@ require Plugins::BlissGuidance::Discovery;
     $control->{guidance_combination} = 'independent';
     is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '',
         'known provider scoring semantics are accepted');
+    $control->{guidance_combination} = 'bounded_family';
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '',
+        'provider-neutral bounded family scoring is accepted');
+    $control->{guidance_combination} = 'independent';
     for my $field (qw(guidance_signal_interpretation guidance_confidence_handling guidance_combination)) {
         my $valid = $control->{$field};
         $control->{$field} = 'unknown_semantics';
