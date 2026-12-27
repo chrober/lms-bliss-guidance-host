@@ -281,4 +281,18 @@ ok(
     'a provider without a log hook remains compatible',
 );
 
+{
+    package Plugins::OtherFixture::Plugin;
+    our @ISA = ('Plugins::GuidanceFixture::Plugin');
+    sub guidance_provider_descriptor_v1 {
+        my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+        $descriptor->{provider_id} = 'another-provider';
+        return $descriptor;
+    }
+}
+local @Slim::Utils::PluginManager::ENABLED = ('Plugins::GuidanceFixture::Plugin','Plugins::OtherFixture::Plugin');
+my $collision = Plugins::BlissGuidance::Discovery::discover();
+is(scalar @{$collision->{providers}},2,'native ID collision is visible to the host');
+ok(!$_->{available} && $_->{diagnostic} =~ /duplicate native provider ID/,
+    'ambiguous native IDs cannot share a session or log routing') for @{$collision->{providers}};
 done_testing();
