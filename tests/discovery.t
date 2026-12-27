@@ -114,6 +114,14 @@ require Plugins::BlissGuidance::Discovery;
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
+    $descriptor->{native_spi}{realtime_score_deadline_ms} = 500;
+    is(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), '', 'a real-time score deadline hint is accepted');
+    $descriptor->{native_spi}{realtime_score_deadline_ms} = 0;
+    like(Plugins::BlissGuidance::Discovery::_validate_descriptor($descriptor), qr/real.time.*deadline/i,
+        'zero cannot disable the score deadline');
+}
+{
+    my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
     $descriptor->{presentation} = {listening_history_logging=>{
         channels=>{playcount=>'playcount'}, controls=>{playcount_influence=>'playcount_influence'},
         families=>{custom_counts=>'listening_playcount'},

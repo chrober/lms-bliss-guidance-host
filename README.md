@@ -127,6 +127,11 @@ a native reader has exited.
 
 ## Provider-neutral presentation
 
+Providers can optionally map standardized listening-history roles to their
+declared channels, controls and family IDs with `listening_history_logging`.
+Discovery validates those mappings; a host must explicitly implement the
+formatter before using them. The mapping itself does not change scoring.
+
 An optional provider descriptor `presentation` maps native channel IDs and
 explanation message keys to Lyrion string tokens via `channel_labels` and
 `explanations`. The shared `Presentation` helper resolves those tokens through
