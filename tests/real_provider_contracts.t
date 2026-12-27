@@ -44,11 +44,14 @@ sub normalized_source {
 my $canonical_dir = File::Spec->catdir($FindBin::Bin, '..', 'Plugins', 'BlissGuidance');
 my $lab_dir = File::Spec->catdir($root, 'lms-blissmixer-lab', 'BlissMixerLab', 'Plugins', 'BlissGuidance');
 my $preview_dir = File::Spec->catdir($root, 'lms-better-call-bliss', 'BetterCallBliss', 'Plugins', 'BlissGuidance');
-for my $file (qw(Discovery.pm Policy.pm SettingsModel.pm)) {
+for my $file (qw(Discovery.pm Policy.pm SettingsModel.pm Runtime.pm ResourceLease.pm)) {
     is(normalized_source(File::Spec->catfile($lab_dir, $file)),
         normalized_source(File::Spec->catfile($canonical_dir, $file)),
         "Lab bundles the shared $file used by this test");
 }
+is(normalized_source(File::Spec->catfile($preview_dir, 'ResourceLease.pm')),
+    normalized_source(File::Spec->catfile($canonical_dir, 'ResourceLease.pm')),
+    'Better Call Bliss bundles the same reader lifecycle registry as Lab');
 is(normalized_source(File::Spec->catfile($preview_dir, 'Policy.pm')),
     normalized_source(File::Spec->catfile($canonical_dir, 'Policy.pm')),
     'Better Call Bliss bundles the shared policy used by this test');

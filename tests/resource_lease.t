@@ -58,7 +58,7 @@ ok(!$settle_result->('job-4', $binding, {%$artifact, job_id=>'other'}), 'another
 ok(!$settle_result->('job-4', $binding, {%$artifact, request_sha256=>'b' x 64}), 'another request cannot release this lease');
 ok(!$settle_result->('job-4', {%$binding, request_sha256=>'b' x 64}, {%$artifact, request_sha256=>'b' x 64}), 'the acquisition binding cannot be replaced');
 ok(!$settle_result->('job-4', $binding, {%$artifact, artifact_kind=>'error'}), 'failure artifacts cannot assert reader proof');
-ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'not_started'}]}), 'unsupported evidence is not inferred as safe');
+ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'timed_out'}]}), 'unsupported evidence is not inferred as safe');
 ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'unconfirmed'}]}), 'unconfirmed exit cannot release');
 ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'reaped'}, {provider_id=>'reader',state=>'reaped'}]}), 'duplicate reader evidence is ambiguous');
 ok(!$settle_result->('job-4', $binding, {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'different',state=>'reaped'}]}), 'another provider cannot release the lease');
@@ -72,6 +72,9 @@ ok(!$settle_result->('job-5', $binding, $artifact), 'unbound lease cannot accept
 ok($bind_result->('job-5', $binding), 'final request can be bound before native launch');
 ok(!$bind_result->('job-5', {%$binding, job_id=>'other'}), 'binding cannot be replaced');
 ok(!$bind_result->('missing', $binding), 'an unknown lease cannot be bound');
-ok($settle_result->('job-5', $binding, $artifact), 'the subsequently bound result safely releases');
+my $not_started = {%$artifact, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'not_started'}]};
+ok(!$settle_result->('job-5', $binding, {%$not_started,request_sha256=>'b' x 64}), 'never-started proof must match the request');
+ok($settle_result->('job-5', $binding, $not_started), 'the subsequently bound result proves the reader never started');
+ok(!$settle_result->('job-5', $binding, $not_started), 'never-started proof cannot release twice');
 is($released, 4, 'late binding does not lose the lease');
 done_testing();
