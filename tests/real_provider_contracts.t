@@ -89,6 +89,13 @@ for my $entry (@providers) {
     my $inherited = Plugins::BlissGuidance::Policy::resolve($provider, {enabled=>1}, {});
     is($inherited->{effective}{$key}, $defaults->{$key}, "$id: another host independently inherits the provider value");
     if ($id eq 'library-signals') {
+        my $acquired;
+        &{"${package}::guidance_provider_acquire_artifacts_v1"}({},{
+            candidate_identity_artifact=>{kind=>'eligible-candidate-identities-v1',
+                path=>'/private/candidates.json', sha256=>'a' x 64}
+        },sub { $acquired=shift });
+        ok($acquired->{available} && !$acquired->{artifact_lease_v1},
+            'file-backed host preparation keeps the existing inventory under host ownership');
         $INC{'Plugins/LibrarySignals/Provider.pm'} = $path;
         my $settings = File::Spec->catfile($root, $repo, $dir, 'Settings.pm');
         require $settings;

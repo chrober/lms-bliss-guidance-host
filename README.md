@@ -93,7 +93,7 @@ descriptors at acquisition and again at launch. It releases a provider-owned
 lease only on confirmed `reaped` or `not_started` evidence; an HTTP error,
 timeout, missing lifecycle value or failed release retains it.
 
-The Lab feature branch supplies a trusted `register_resource_lease_v1`
+Both host development branches supply a trusted `register_resource_lease_v1`
 callback to generic provider configuration. A provider registers one hash
 containing `durable => 1`, a strong `guard` reference, `resources` and
 `artifacts` arrays exactly matching its native configuration, and a `release`
@@ -104,10 +104,9 @@ throw. The host never serializes the guard or callback into JSON.
 An acquisition result can also contain `artifact_lease_v1` with `durable`,
 `guard` and `release` for provider-owned artifacts. The provider factory
 receives it as `provider_artifact_lease_v1` and registers a complete lease
-covering the exact native artifact and resource descriptors. Lab releases an
-unused late acquisition if no reader started; once launched, it waits for
-reader lifecycle proof. Other hosts must explicitly implement this handoff
-before using provider-owned acquisition artifacts.
+covering the exact native artifact and resource descriptors. Both hosts release
+late acquisitions that could not reach a reader. Once a reader may have
+started, they wait for explicit lifecycle proof.
 
 Lab's generic path also accepts `register_freshness_lease_v1` with a guard and
 `is_current` callback. A provider can opt into one retry with
@@ -127,13 +126,10 @@ matching reader is reported `reaped` or `not_started`. The latter requires
 explicit proof from the optimizer, not a local inference from an error.
 The caller must independently verify the
 request bytes, result provenance and completion; a missing result, mismatched
-hash, duplicate entry or `unconfirmed` state retains the lease. This shared
-helper is not yet wired into every consuming host.
-
-This is not yet a complete cross-host lifecycle: unconfirmed leases are
-retained without automatic reconciliation, Better Call Bliss needs the
-acquisition handoff as well as a real provider/Pi end-to-end test, and its
-optimizer lifecycle requires a trusted matching result.
+hash, duplicate entry or `unconfirmed` state retains the lease.
+Better Call Bliss uses this binding for optimizer jobs; Lab uses its native
+mixer's reader lifecycle. Neither host infers safe deletion on restart.
+Unconfirmed leases are retained without automatic reconciliation.
 Provider authors must not treat a timeout or transport failure as proof that
 a native reader has exited.
 
