@@ -109,6 +109,16 @@ unused late acquisition if no reader started; once launched, it waits for
 reader lifecycle proof. Other hosts must explicitly implement this handoff
 before using provider-owned acquisition artifacts.
 
+Lab's generic path also accepts `register_freshness_lease_v1` with a guard and
+`is_current` callback. A provider can opt into one retry with
+`retry_without_optional_resource_v1`; the next factory call receives
+`omit_optional_resource_v1` in its trusted context. Lab retries only while the
+job is live and after the preceding reader is confirmed reaped or not started.
+Provider-owned acquisition artifacts remain leased across both attempts. A
+timeout or unconfirmed reader is not evidence that a retry or release is safe.
+These are local host/provider callbacks, not native SPI messages; support in
+other hosts is not implied.
+
 For optimizer integration, `bind_optimizer` may bind a held lease once to a
 job ID, provider ID and SHA-256 of the exact request bytes, after those bytes
 are written and before launch. `settle_from_optimizer` accepts a complete,
