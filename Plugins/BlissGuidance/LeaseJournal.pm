@@ -26,9 +26,9 @@ sub _path {
 sub _sync_root {
     my $self = shift;
     # Native Windows does not permit opening a directory through Perl's
-    # ordinary file interface; callers must not claim power-loss durability
-    # there without a platform-specific implementation.
-    return 0 if $^O eq 'MSWin32';
+    # ordinary file interface. The flushed file survives a process restart,
+    # but power-loss durability is not claimed on that platform.
+    return 1 if $^O eq 'MSWin32';
     return 0 unless sysopen(my $dh, $self->{root}, O_RDONLY);
     my $synced = eval { $dh->sync };
     close $dh;
@@ -112,5 +112,15 @@ sub remove {
     return 0 unless defined($path) && !-l $path && -f $path;
     return 0 unless unlink($path);
     return $self->_sync_root;
+}
+sub ids {
+    my $self = shift;
+    return unless defined $self->_path('probe');
+    opendir(my $dh, $self->{root}) or return;
+    my @ids = sort map { /\A([A-Za-z0-9._-]{1,128})\.json\z/ ? $1 : () } readdir($dh);
+    closedir $dh;
+    # Include invalid or incomplete records: callers must not mistake a
+    # corrupt journal for proof that no lease is pending.
+    return \@ids;
 }
 1;

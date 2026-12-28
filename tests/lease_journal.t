@@ -33,6 +33,8 @@ open my $partial, '>', "$dir/partial.json" or die $!;
 print {$partial} '{"provider_id":';
 close $partial;
 ok(!$restarted->read('partial'), 'a partially written record cannot be replayed');
+my $ids = $restarted->can('ids') ? $restarted->ids : [];
+is_deeply($ids, ['lease-1', 'partial'], 'journal exposes incomplete records so callers retain them');
 SKIP: {
     skip 'symlinks are unavailable', 2 unless eval { symlink("$dir/lease-1.json", "$dir/link.json") }
         && -l "$dir/link.json";

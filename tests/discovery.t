@@ -51,6 +51,10 @@ BEGIN {
             diagnostic => '',
         });
     }
+    sub guidance_provider_recover_artifact_lease_v1 {
+        my ($class, $artifacts) = @_;
+        return {durable=>1, guard=>{}, resources=>[], artifacts=>$artifacts, release=>sub { 1 }};
+    }
     our @LOG_EVENTS;
     our $LOG_CONTEXT;
     sub guidance_provider_log_events_v1 {
@@ -67,6 +71,38 @@ BEGIN {
 
 use lib "$FindBin::Bin/..";
 require Plugins::BlissGuidance::Discovery;
+
+{
+    my $provider = {available=>1, module=>'Plugins::GuidanceFixture::Plugin'};
+    my $artifacts = [{kind=>'fixture',path=>'/private/evidence',sha256=>'a' x 64}];
+    my $method = Plugins::BlissGuidance::Discovery->can('recover_artifact_lease');
+    my $lease = $method && $method->($provider, $artifacts);
+    ok(ref($lease) eq 'HASH' && $lease->{durable}, 'host recovers a provider-owned artifact lease');
+    is_deeply($lease && $lease->{artifacts}, $artifacts, 'recovery keeps the exact artifact binding');
+    {
+        no warnings 'redefine';
+        local *Plugins::GuidanceFixture::Plugin::guidance_provider_recover_lease_v1 = sub {
+            my ($class, $resources, $items) = @_;
+            return {durable=>1, guard=>{}, resources=>$resources, artifacts=>$items, release=>sub { 1 }};
+        };
+        my $resource = {kind=>'snapshot',path=>'/private/snapshot',access=>'read_only',consistency=>{kind=>'snapshot',generation=>'digest'}};
+        my $generic = Plugins::BlissGuidance::Discovery->can('recover_lease');
+        my $resource_lease = $generic && $generic->($provider, [$resource], $artifacts);
+        is_deeply($resource_lease && $resource_lease->{resources}, [$resource],
+            'provider-neutral recovery accepts exact immutable resource descriptors');
+    }
+    ok(!$method || !$method->({available=>0,module=>$provider->{module}}, $artifacts), 'unavailable providers are not invoked');
+    {
+        no warnings 'redefine';
+        local *Plugins::GuidanceFixture::Plugin::guidance_provider_recover_artifact_lease_v1 = sub {
+            my ($class, $copy) = @_;
+            $copy->[0]{path} = '/other';
+            return {durable=>1,guard=>{},resources=>[],artifacts=>$copy,release=>sub {1}};
+        };
+        ok(!$method->($provider, $artifacts), 'a provider cannot substitute an artifact during recovery');
+        is($artifacts->[0]{path}, '/private/evidence', 'provider recovery cannot mutate the journal record');
+    }
+}
 
 {
     my $descriptor = Plugins::GuidanceFixture::Plugin::guidance_provider_descriptor_v1();
