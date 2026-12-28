@@ -77,4 +77,34 @@ ok(!$settle_result->('job-5', $binding, {%$not_started,request_sha256=>'b' x 64}
 ok($settle_result->('job-5', $binding, $not_started), 'the subsequently bound result proves the reader never started');
 ok(!$settle_result->('job-5', $binding, $not_started), 'never-started proof cannot release twice');
 is($released, 4, 'late binding does not lose the lease');
+
+# A restarted host can reconstruct a trusted provider lease, but may release
+# it only after the same request-bound optimizer lifecycle proof as before.
+my $restarted = Plugins::BlissGuidance::ResourceLease->new;
+my $recovery_release = 0;
+my $recovery_lease = {durable=>1, guard=>{}, resources=>[$resource], artifacts=>[],
+    release=>sub {$recovery_release++}};
+my $saved_binding = {job_id=>'job-recovered', provider_id=>'reader', request_sha256=>'c' x 64};
+my $saved_result = {schema_version=>1, artifact_kind=>'adaptive-route-v1',
+    job_id=>'job-recovered', request_sha256=>'c' x 64,
+    guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'reaped'}]};
+ok(!$restarted->can('recover_optimizer') || !$restarted->recover_optimizer(
+    'recover-1', $recovery_lease, [$resource], [], $saved_binding,
+    {%$saved_result, guidance_reader_lifecycle=>[{provider_id=>'reader',state=>'unconfirmed'}]}),
+    'recovery never releases a reader with unconfirmed status');
+is($recovery_release, 0, 'unconfirmed recovery preserves the resource');
+ok(!$restarted->recover_optimizer('recover-1', $recovery_lease, [$resource], [],
+    {%$saved_binding, request_sha256=>'d' x 64}, {%$saved_result, request_sha256=>'d' x 64}),
+    'a recovered lease cannot replace its original request binding');
+ok(!$restarted->recover_optimizer('recover-1', $recovery_lease,
+    [{%$resource, consistency=>{kind=>'snapshot',generation=>'other'}}], [], $saved_binding, $saved_result),
+    'a recovered lease cannot substitute a different resource generation');
+is($recovery_release, 0, 'mismatched recovery evidence cannot release the resource');
+ok($restarted->can('recover_optimizer') && $restarted->recover_optimizer(
+    'recover-1', $recovery_lease, [$resource], [], $saved_binding, $saved_result),
+    'a recovered lease accepts the exact confirmed optimizer result');
+is($recovery_release, 1, 'recovered confirmed lease releases exactly once');
+ok(!$restarted->recover_optimizer('recover-1', $recovery_lease, [$resource], [], $saved_binding, $saved_result),
+    'duplicate recovery cannot release the same lease twice in one registry');
+is($recovery_release, 1, 'duplicate recovery does not repeat the provider callback');
 done_testing();
