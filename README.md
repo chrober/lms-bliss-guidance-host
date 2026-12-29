@@ -137,8 +137,11 @@ hash, duplicate entry or `unconfirmed` state retains the lease.
 Better Call Bliss uses this binding for optimizer jobs; Lab uses its native
 mixer's reader lifecycle. Neither host infers safe deletion on restart.
 Unconfirmed leases remain retained; hosts can reconcile them when verifiable
-completion evidence becomes available. Windows restart recovery currently
-fails closed because the necessary inherited-lock guarantee is unavailable.
+completion evidence becomes available. Recovery checks the result through
+an exclusively held file handle (a nonblocking lock on Unix, or an exclusive
+open via `Win32API::File` on Windows). If a writer still holds the file, the
+Windows module is unavailable, or the result lacks matching lifecycle proof,
+the lease stays in place.
 Provider authors must not treat a timeout or transport failure as proof that
 a native reader has exited.
 
