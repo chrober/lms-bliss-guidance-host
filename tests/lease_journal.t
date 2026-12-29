@@ -43,4 +43,27 @@ SKIP: {
 }
 ok($restarted->remove('lease-1'), 'a completed recovery record can be removed');
 ok(!$restarted->read('lease-1'), 'the removed record cannot be replayed');
+{
+    my $path = "$dir/result";
+    open my $writer, '>:raw', $path or die $!;
+    print {$writer} 'complete';
+    $writer->flush or die $!;
+    if ($^O ne 'MSWin32') {
+        require Fcntl;
+        flock($writer, Fcntl::LOCK_EX() | Fcntl::LOCK_NB()) or die $!;
+    }
+    my $open = $journal->can('open_completed_output');
+    ok($open, 'journal provides protected recovery reads');
+    if ($open) {
+        ok(!$journal->open_completed_output($path, 8), 'active writer prevents reconciliation');
+        close $writer or die $!;
+        ok(!$journal->open_completed_output($path, 7), 'oversized output is rejected');
+        my $reader = $journal->open_completed_output($path, 8);
+        ok($reader, 'completed output is available after writer exit');
+        ok(!$journal->open_completed_output($path, 8), 'concurrent recovery cannot enter');
+        is(scalar <$reader>, 'complete', 'reads bytes through the protected handle');
+        close $reader;
+        ok($journal->open_completed_output($path, 8), 'closing the handle permits another recovery');
+    }
+}
 done_testing();
