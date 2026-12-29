@@ -6,6 +6,22 @@ use lib "$FindBin::Bin/..";
 require Plugins::BlissGuidance::ResourceLease;
 
 my $registry = Plugins::BlissGuidance::ResourceLease->new;
+{
+    my $prelaunch = Plugins::BlissGuidance::ResourceLease->new;
+    my ($first,$second,$fail) = (0,0,1);
+    ok($prelaunch->hold('first',{durable=>1,guard=>{},resources=>[],artifacts=>[],release=>sub {$first++}},[],[]),
+        'first pre-launch lease held');
+    ok($prelaunch->hold('second',{durable=>1,guard=>{},resources=>[],artifacts=>[],release=>sub {die 'temporary' if $fail; $second++}},[],[]),
+        'second pre-launch lease held');
+    my $method = $prelaunch->can('settle_all_unstarted');
+    ok($method && !$method->($prelaunch), 'pre-launch cleanup reports an individual release failure');
+    is($first,1,'confirmed unstarted lease releases exactly once');
+    is($second,0,'failed provider release remains retained');
+    $fail=0;
+    ok($method && $method->($prelaunch), 'failed unstarted lease can be retried');
+    is($first,1,'successful release is not repeated on retry');
+    is($second,1,'remaining lease releases after retry');
+}
 my ($released, $fail) = (0, 0);
 my $lease = {durable=>1, guard=>{}, resources=>[], artifacts=>[], release=>sub { die 'temporary failure' if $fail; $released++ }};
 ok($registry->hold('job-1', $lease, [], []), 'durable provider lease is retained');
