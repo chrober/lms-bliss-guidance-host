@@ -101,6 +101,13 @@ callback. The provider owns the underlying durable storage: process exit or a
 Lyrion restart must not delete an unsettled resource. Release failures must
 throw. The host never serializes the guard or callback into JSON.
 
+A provider offering lease recovery must make recovery cleanup idempotent:
+after a crash, its recovery hook and release callback may run again even if a
+previous release completed. Verify the exact provider-owned resource and
+artifact identities, safely handle an already-removed owned artifact, and never
+delete an unrelated or substituted resource. This is necessary because the
+provider's cleanup and the host's durable record cannot be one atomic operation.
+
 An acquisition result can also contain `artifact_lease_v1` with `durable`,
 `guard` and `release` for provider-owned artifacts. The provider factory
 receives it as `provider_artifact_lease_v1` and registers a complete lease
@@ -129,7 +136,9 @@ request bytes, result provenance and completion; a missing result, mismatched
 hash, duplicate entry or `unconfirmed` state retains the lease.
 Better Call Bliss uses this binding for optimizer jobs; Lab uses its native
 mixer's reader lifecycle. Neither host infers safe deletion on restart.
-Unconfirmed leases are retained without automatic reconciliation.
+Unconfirmed leases remain retained; hosts can reconcile them when verifiable
+completion evidence becomes available. Windows restart recovery currently
+fails closed because the necessary inherited-lock guarantee is unavailable.
 Provider authors must not treat a timeout or transport failure as proof that
 a native reader has exited.
 
